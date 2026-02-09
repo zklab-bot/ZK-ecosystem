@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────
+
+enum WorkerType {
+  DISCOVERY
+  ENRICHMENT
+  OUTREACH
+  CUSTOM
+}
+
+enum ExecutionStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum LeadStatus {
+  NEW
+  DISCOVERED
+  DOSSIER_GENERATED
+  MATERIALS_READY
+  EMAIL_SENT
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  REJECTED
+  FAILED
+}
+
+enum MaterialType {
+  PROPOSAL
+  WEBSITE
+  DOSSIER_PDF
+}
+
+// ─── Models ─────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workers    Worker[]
+  executions Execution[]
+  leads      Lead[]
+
+  @@map("User")
+}
+
+model Worker {
+  id          String     @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  type        WorkerType
+  config      Json?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  executions Execution[]
+
+  @@map("Worker")
+}
+
+model Execution {
+  id          String          @id
+  workerId    String
+  userId      String
+  status      ExecutionStatus @default(QUEUED)
+  config      Json?
+  progress    Int?            @default(0)
+  result      Json?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leads  Lead[]
+
+  @@map("Execution")
+}
+
+model Lead {
+  id            String     @id @default(uuid())
+  userId        String
+  executionId   String?
+  workerId      String?
+  name          String?
+  businessName  String?
+  email         String?
+  phone         String?
+  address       String?
+  city          String?
+  category      String?
+  website       String?
+  googleMapsUrl String?
+  rating        Float?
+  reviewCount   Int?
+  status        LeadStatus @default(NEW)
+  notes         String?
+  tags          String[]   @default([])
+  data          Json?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  dossier   Dossier?
+  materials Material[]
+
+  @@map("Lead")
+}
+
+model Dossier {
+  id              String   @id @default(uuid())
+  leadId          String   @unique
+  content         Json
+  summary         String?
+  services        Json?
+  differentiators Json?
+  brandTone       String?
+  faq             Json?
+  seoKeywords     Json?
+  marketScore     Float?
+  generatedBy     String?
+  createdAt       DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("Dossier")
+}
+
+model Material {
+  id          String       @id @default(uuid())
+  leadId      String
+  type        MaterialType
+  htmlContent String?
+  htmlPath    String?
+  pdfPath     String?
+  generatedBy String?
+  createdAt   DateTime     @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("Material")
+}
